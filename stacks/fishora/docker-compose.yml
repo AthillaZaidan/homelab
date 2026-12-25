@@ -64,8 +64,6 @@ services:
     restart: unless-stopped
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
-    env_file:
-      - .env
     environment:
       FISHORA_CV_DEVICE: cpu
       FISHORA_CV_EXPORT_DIR: /app/ai/results/fishora_vit_b_gated/export
