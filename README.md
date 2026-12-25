@@ -4,7 +4,7 @@ Self-hosted homelab infrastructure on **Ubuntu Server 26.04.1 LTS** to run web a
 
 ## Architecture
 
-![Homelab Architecture](assets/architecture.png)
+![Homelab Architecture](assets/architecture-v2.png)
 
 ## Repository Structure
 
@@ -12,7 +12,7 @@ Self-hosted homelab infrastructure on **Ubuntu Server 26.04.1 LTS** to run web a
 homelab/
 ├── README.md
 ├── assets/
-│   └── architecture.png
+│   └── architecture-v2.png
 └── stacks/
     ├── proxy/                   # Caddy reverse proxy (:2020/metrics) + Caddyfile
     ├── cloudflared/             # Cloudflare Tunnel connector + .env.example
