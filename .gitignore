@@ -33,6 +33,11 @@ data/
 *.tfvars
 !*.tfvars.example
 
+# Ansible local inventory & secrets
+ansible/inventory.ini
+ansible/.vault_pass
+ansible/*.retry
+
 # OS / Editor
 .DS_Store
 Thumbs.db
