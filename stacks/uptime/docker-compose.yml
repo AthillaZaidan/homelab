@@ -1,0 +1,25 @@
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    restart: unless-stopped
+    # Admin UI is bound strictly to Tailscale IP.
+    # Only the read-only public status page is routed via Caddy at status.athilla.tech.
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP in .env}:3001:3001"
+    volumes:
+      - uptime_kuma_data:/app/data
+    networks:
+      - proxy_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.3"
+          memory: 192M
+
+networks:
+  proxy_net:
+    external: true
+
+volumes:
+  uptime_kuma_data:

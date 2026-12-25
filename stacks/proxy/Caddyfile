@@ -2,6 +2,15 @@
 	# Auto HTTPS dimatikan karena TLS publik di-terminate di Cloudflare Edge
 	# dan diteruskan ke container ini lewat Cloudflare Tunnel (http://caddy:80).
 	auto_https off
+	metrics {
+		per_host
+	}
+}
+
+# Internal-only Prometheus metrics endpoint (reachable only inside Docker proxy_net).
+# Never bound to the host or routed through Cloudflare Tunnel.
+:2020 {
+	metrics /metrics
 }
 
 # Routing Layer-7 berdasarkan header HTTP Host.
@@ -18,6 +27,22 @@ http://fishora.athilla.tech {
 	}
 	handle {
 		reverse_proxy fishora-frontend:3000
+	}
+}
+
+# Public read-only Uptime Kuma status page.
+# Admin routes (/dashboard, /settings, /manage-status-page, etc.) are blocked.
+http://status.athilla.tech {
+	@root path /
+	redir @root /status/homelab 302
+
+	@public_status path /status/* /api/status-page/* /assets/* /upload/* /icon* /favicon.ico /manifest.json
+	handle @public_status {
+		reverse_proxy uptime-kuma:3001
+	}
+
+	handle {
+		respond "Not found" 404
 	}
 }
 
