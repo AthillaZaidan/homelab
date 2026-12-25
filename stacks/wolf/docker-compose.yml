@@ -6,11 +6,15 @@ services:
     # Host networking is required for Moonlight/GameStream ports (TCP/UDP 47984-48010).
     # Keep host UFW default-deny so Wolf is reachable only over Tailscale (tailscale0).
     network_mode: host
+    env_file:
+      - .env
     environment:
       - NVIDIA_DRIVER_CAPABILITIES=all
       - NVIDIA_VISIBLE_DEVICES=all
       - XDG_RUNTIME_DIR=/tmp/sockets
       - HOST_APPS_STATE_FOLDER=/etc/wolf
+      # Pin the discrete GPU explicitly by PCI path so kernel renumbering cannot swap it.
+      - WOLF_RENDER_NODE=${WOLF_RENDER_NODE:-/dev/dri/by-path/pci-0000:01:00.0-render}
     volumes:
       - /etc/wolf/:/etc/wolf:rw
       - /tmp/sockets:/tmp/sockets:rw
