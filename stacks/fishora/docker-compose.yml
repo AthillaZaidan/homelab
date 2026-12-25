@@ -70,6 +70,9 @@ services:
       FISHORA_CV_DEVICE: cpu
       FISHORA_CV_EXPORT_DIR: /app/ai/results/fishora_vit_b_gated/export
       FISHORA_CV_MODEL_VERSION: fishora-vit-b-gated
+      FISHORA_CV_WARMUP: "0"
+      FISHORA_CV_IDLE_WORKER_SECONDS: "180"
+      FISHORA_CV_WORKER_TIMEOUT_SECONDS: "25"
     volumes:
       - ./ai/results/fishora_vit_b_gated:/app/ai/results/fishora_vit_b_gated:ro
     networks:
