@@ -13,13 +13,7 @@
 	metrics /metrics
 }
 
-# Routing Layer-7 berdasarkan header HTTP Host.
-# Publik: https://demo.athilla.tech (via Cloudflare Tunnel -> proxy_net -> caddy:80)
-# Privat: curl -H "Host: demo.local" http://<tailscale-ip>:8080
-http://demo.athilla.tech, http://demo.local {
-	reverse_proxy demo-app:80
-}
-
+# Public & private routing Layer-7 based on HTTP Host and path.
 # Fishora: same-origin path routing (/api/* -> FastAPI, /* -> Next.js).
 http://fishora.athilla.tech {
 	handle /api/* {
