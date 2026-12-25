@@ -1,0 +1,31 @@
+# Private learning notes (VibeWise), local docs & host scripts
+.vibe-wise/
+.sensible-vibes/
+PLAN.md
+docs/
+scripts/
+
+# Environment files & secrets (commit *.example only)
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+
+# Keys & certificates
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_homelab*
+
+# Runtime data & local state
+stacks/**/data/
+data/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp

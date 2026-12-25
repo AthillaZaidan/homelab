@@ -1,0 +1,21 @@
+services:
+  dockge:
+    image: louislam/dockge:1
+    container_name: dockge
+    restart: unless-stopped
+    # CRITICAL: Dockge mounts /var/run/docker.sock (root-equivalent Docker control).
+    # Bind strictly to the Tailscale IP — never expose on 0.0.0.0 or public ingress.
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP in .env}:5001:5001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/app/data
+      # Host path and container path MUST match identically for Dockge Compose mounts.
+      - ${STACKS_DIR:?Set STACKS_DIR in .env}:${STACKS_DIR}
+    environment:
+      - DOCKGE_STACKS_DIR=${STACKS_DIR}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M

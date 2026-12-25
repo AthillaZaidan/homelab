@@ -1,0 +1,28 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    # Bind strictly to the Tailscale IP for private testing.
+    # Docker modifies iptables directly and can bypass UFW when binding to 0.0.0.0.
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP in .env}:8080:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - proxy_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+
+networks:
+  proxy_net:
+    external: true
+
+volumes:
+  caddy_data:
+  caddy_config:

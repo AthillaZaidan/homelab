@@ -1,0 +1,22 @@
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    # Reads TUNNEL_TOKEN from local .env (gitignored) instead of exposing it in CLI args.
+    env_file:
+      - .env
+    # Shares proxy_net with Caddy so Public Hostnames route to http://caddy:80
+    # without publishing any host ports on the server.
+    networks:
+      - proxy_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+
+networks:
+  proxy_net:
+    external: true
