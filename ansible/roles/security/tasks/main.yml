@@ -1,0 +1,61 @@
+---
+- name: Check whether authorized_keys exists for homelab user
+  ansible.builtin.stat:
+    path: "/home/{{ homelab_user }}/.ssh/authorized_keys"
+  register: ssh_auth_keys
+
+- name: Harden SSH to key-only authentication when authorized_keys is present
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-homelab-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      X11Forwarding no
+      MaxAuthTries 3
+  when: ssh_auth_keys.stat.exists and ssh_auth_keys.stat.size > 0
+  notify: Validate and reload ssh
+
+- name: Configure fail2ban sshd jail
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.d/sshd-homelab.local
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      maxretry = 5
+      bantime = 1h
+      findtime = 10m
+  notify: Restart fail2ban
+
+- name: Ensure fail2ban is enabled and running
+  ansible.builtin.systemd:
+    name: fail2ban
+    enabled: true
+    state: started
+
+- name: Allow OpenSSH through UFW
+  community.general.ufw:
+    rule: allow
+    name: OpenSSH
+
+- name: Allow traffic arriving on tailscale0 interface
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: tailscale0
+
+- name: Set UFW default deny incoming and enable firewall
+  community.general.ufw:
+    state: enabled
+    default: "{{ item.default }}"
+    direction: "{{ item.direction }}"
+  loop:
+    - { direction: incoming, default: deny }
+    - { direction: outgoing, default: allow }
