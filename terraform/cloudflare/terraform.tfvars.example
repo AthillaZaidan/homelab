@@ -1,0 +1,5 @@
+# Copy to terraform.tfvars (gitignored) or supply TF_VAR_cloudflare_api_token via env.
+cloudflare_api_token            = "replace-with-scoped-cloudflare-api-token"
+zone_name                       = "athilla.tech"
+api_rate_limit_host             = "fishora.athilla.tech"
+api_rate_limit_requests_per_10s = 60
