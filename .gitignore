@@ -25,6 +25,14 @@ id_homelab*
 stacks/**/data/
 data/
 
+# Terraform state, cache & secret variable files
+# (.terraform.lock.hcl is intentionally committed to pin provider hashes)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
 # OS / Editor
 .DS_Store
 Thumbs.db
