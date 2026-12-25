@@ -240,7 +240,7 @@
       "id": 11,
       "targets": [
         {
-          "expr": "container_memory_working_set_bytes{name!=\"\"}",
+          "expr": "max by (name) (container_memory_working_set_bytes{name!=\"\"})",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -255,7 +255,7 @@
       "id": 12,
       "targets": [
         {
-          "expr": "rate(container_cpu_usage_seconds_total{name!=\"\"}[2m])",
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[2m]))",
           "legendFormat": "{{name}}",
           "refId": "A"
         }

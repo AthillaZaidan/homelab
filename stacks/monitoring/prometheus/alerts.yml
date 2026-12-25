@@ -26,7 +26,7 @@ groups:
           summary: "Host memory usage above 90% ({{ $value | printf \"%.1f\" }}%)"
 
       - alert: ContainerNearMemoryLimit
-        expr: (container_memory_working_set_bytes{name!=""} / on(name) container_spec_memory_limit_bytes{name!=""}) > 0.9 and on(name) (container_spec_memory_limit_bytes{name!=""} > 0)
+        expr: (max by (name) (container_memory_working_set_bytes{name!=""}) / max by (name) (container_spec_memory_limit_bytes{name!=""})) > 0.9 and (max by (name) (container_spec_memory_limit_bytes{name!=""}) > 0)
         for: 3m
         labels:
           severity: warning
