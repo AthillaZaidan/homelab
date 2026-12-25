@@ -97,6 +97,26 @@
       esac
       {% endraw %}
 
+- name: Install screen-off boot systemd unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/homelab-screen-off.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Turn off laptop panel backlight on boot for headless homelab
+      After=multi-user.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/bin/homelab-screen off
+      RemainAfterExit=yes
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Reload systemd
+
 - name: Allow homelab user passwordless screen toggle
   ansible.builtin.copy:
     dest: /etc/sudoers.d/99-homelab-screen
@@ -106,6 +126,13 @@
     validate: "visudo -cf %s"
     content: |
       {{ homelab_user }} ALL=(root) NOPASSWD: /usr/local/bin/homelab-screen
+
+- name: Ensure consoleblank=60 kernel parameter is present in GRUB
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^(GRUB_CMDLINE_LINUX_DEFAULT="(?:(?!consoleblank=)[^"])*)"$'
+    replace: '\1 consoleblank=60"'
+  notify: Update grub
 
 - name: Install UPS battery guard script
   ansible.builtin.copy:
@@ -165,11 +192,13 @@
         WantedBy=timers.target
   notify: Reload systemd
 
-- name: Enable conservation mode service and UPS guard timer
+- name: Enable conservation mode, screen-off service, and UPS guard timer
   ansible.builtin.systemd:
     name: "{{ item }}"
+    daemon_reload: true
     enabled: true
     state: started
   loop:
     - lenovo-conservation-mode.service
+    - homelab-screen-off.service
     - homelab-ups-guard.timer
