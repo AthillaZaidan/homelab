@@ -17,7 +17,8 @@ homelab/
     ├── proxy/                   # Caddy reverse proxy + Caddyfile + .env.example
     ├── cloudflared/             # Cloudflare Tunnel connector + .env.example
     ├── dashboard/               # Dockge UI + .env.example (bound to Tailscale IP only)
-    └── demo-app/                # Verification container (zero host ports, via proxy_net)
+    ├── demo-app/                # Verification container (zero host ports, via proxy_net)
+    └── wolf/                    # Self-hosted cloud gaming (NVIDIA NVENC, Tailscale-only)
 ```
 
 ## Security Notes
