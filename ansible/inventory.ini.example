@@ -1,0 +1,8 @@
+# Copy to inventory.ini (gitignored) and replace placeholders with real values.
+[homelab]
+loq ansible_host=100.x.y.z ansible_user=your-user
+
+[homelab:vars]
+homelab_timezone=Asia/Jakarta
+homelab_ups_battery_threshold=15
+homelab_enable_gaming_sysctl=true
