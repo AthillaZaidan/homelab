@@ -4,25 +4,15 @@ Self-hosted homelab infrastructure on **Ubuntu Server 26.04.1 LTS** (Lenovo LOQ 
 
 ## Architecture
 
-```text
-[Public Client]
-       │  HTTPS + CDN Cache + WAF / Rate Limit
-       ▼
-[Cloudflare Edge] ──(cloudflared)──▶ [Ubuntu Server]
-                                        ├── Docker Engine + Compose (`proxy_net`)
-                                        ├── Caddy (Reverse Proxy, manual Caddyfile)
-                                        ├── Dockge (Compose Dashboard, Tailscale-only)
-                                        └── Apps + Databases (resource-limited, no host ports)
-                                        ▲
-                              Tailscale │ (private SSH & admin access)
-                                  [Admin Device]
-```
+![Homelab Architecture](assets/architecture.png)
 
 ## Repository Structure
 
 ```text
 homelab/
 ├── README.md
+├── assets/
+│   └── architecture.png
 └── stacks/
     ├── proxy/                   # Caddy reverse proxy + Caddyfile + .env.example
     ├── cloudflared/             # Cloudflare Tunnel connector + .env.example
