@@ -1,0 +1,175 @@
+---
+- name: Ensure logind drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ignore laptop lid close and idle actions
+  ansible.builtin.copy:
+    dest: /etc/systemd/logind.conf.d/99-homelab-lid.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Login]
+      HandleLidSwitch=ignore
+      HandleLidSwitchExternalPower=ignore
+      HandleLidSwitchDocked=ignore
+      IdleAction=ignore
+  notify: Restart systemd-logind
+
+- name: Mask sleep and hibernation targets
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    masked: true
+  loop:
+    - sleep.target
+    - suspend.target
+    - hibernate.target
+    - hybrid-sleep.target
+
+- name: Install Lenovo battery conservation helper script
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/enable-lenovo-conservation-mode.sh
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      shopt -s nullglob
+      for path in /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode; do
+        echo 1 > "${path}"
+        echo "Lenovo conservation_mode enabled at ${path}"
+      done
+
+- name: Install Lenovo battery conservation systemd unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/lenovo-conservation-mode.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Enable Lenovo Battery Conservation Mode
+      After=multi-user.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/enable-lenovo-conservation-mode.sh
+      RemainAfterExit=yes
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Reload systemd
+
+- name: Install backlight control helper
+  ansible.builtin.copy:
+    dest: /usr/local/bin/homelab-screen
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      {% raw %}#!/usr/bin/env bash
+      set -euo pipefail
+      ACTION="${1:-status}"
+      shopt -s nullglob
+      BACKLIGHTS=(/sys/class/backlight/*)
+      [[ "${#BACKLIGHTS[@]}" -eq 0 ]] && exit 0
+      case "${ACTION}" in
+        off)
+          for b in "${BACKLIGHTS[@]}"; do echo 0 > "${b}/brightness" 2>/dev/null || true; done
+          setterm --blank force </dev/tty1 2>/dev/null || true
+          ;;
+        on)
+          for b in "${BACKLIGHTS[@]}"; do
+            max="$(cat "${b}/max_brightness")"
+            echo "$(( max / 2 ))" > "${b}/brightness" 2>/dev/null || true
+          done
+          setterm --blank poke </dev/tty1 2>/dev/null || true
+          ;;
+        status|*)
+          for b in "${BACKLIGHTS[@]}"; do echo "$(basename "${b}"): $(cat "${b}/brightness")/$(cat "${b}/max_brightness")"; done
+          ;;
+      esac
+      {% endraw %}
+
+- name: Allow homelab user passwordless screen toggle
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/99-homelab-screen
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+    content: |
+      {{ homelab_user }} ALL=(root) NOPASSWD: /usr/local/bin/homelab-screen
+
+- name: Install UPS battery guard script
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/homelab-ups-guard.sh
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      THRESHOLD={{ homelab_ups_battery_threshold | default(15) }}
+      shopt -s nullglob
+      AC_ONLINE=1
+      for ac in /sys/class/power_supply/AC*/online /sys/class/power_supply/ADP*/online; do
+        if [[ -r "${ac}" && "$(cat "${ac}")" == "0" ]]; then
+          AC_ONLINE=0
+        fi
+      done
+      [[ "${AC_ONLINE}" -eq 1 ]] && exit 0
+      for bat in /sys/class/power_supply/BAT*; do
+        [[ -r "${bat}/capacity" && -r "${bat}/status" ]] || continue
+        cap="$(cat "${bat}/capacity")"
+        status="$(cat "${bat}/status")"
+        if [[ "${status}" == "Discharging" && "${cap}" -le "${THRESHOLD}" ]]; then
+          logger -t homelab-ups-guard "CRITICAL: AC offline, battery ${cap}% <= ${THRESHOLD}%. Shutting down."
+          systemctl poweroff
+        fi
+      done
+
+- name: Install UPS battery guard systemd service and timer
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: homelab-ups-guard.service
+      content: |
+        [Unit]
+        Description=Check battery level when on battery power and shutdown safely if critical
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/homelab-ups-guard.sh
+    - name: homelab-ups-guard.timer
+      content: |
+        [Unit]
+        Description=Run homelab built-in UPS battery guard every minute
+
+        [Timer]
+        OnBootSec=2min
+        OnUnitActiveSec=1min
+        Unit=homelab-ups-guard.service
+
+        [Install]
+        WantedBy=timers.target
+  notify: Reload systemd
+
+- name: Enable conservation mode service and UPS guard timer
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - lenovo-conservation-mode.service
+    - homelab-ups-guard.timer
