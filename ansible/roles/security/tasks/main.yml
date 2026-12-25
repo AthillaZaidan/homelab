@@ -4,9 +4,11 @@
     path: "/home/{{ homelab_user }}/.ssh/authorized_keys"
   register: ssh_auth_keys
 
+# OpenSSH uses first-match-wins; prefix 01- so this takes precedence over
+# Ubuntu's 50-cloud-init.conf (which sets PasswordAuthentication yes).
 - name: Harden SSH to key-only authentication when authorized_keys is present
   ansible.builtin.copy:
-    dest: /etc/ssh/sshd_config.d/99-homelab-hardening.conf
+    dest: /etc/ssh/sshd_config.d/01-homelab-hardening.conf
     owner: root
     group: root
     mode: "0644"
@@ -17,6 +19,13 @@
       PubkeyAuthentication yes
       X11Forwarding no
       MaxAuthTries 3
+  when: ssh_auth_keys.stat.exists and ssh_auth_keys.stat.size > 0
+  notify: Validate and reload ssh
+
+- name: Remove legacy 99-homelab-hardening.conf shadowed by 50-cloud-init.conf
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/99-homelab-hardening.conf
+    state: absent
   when: ssh_auth_keys.stat.exists and ssh_auth_keys.stat.size > 0
   notify: Validate and reload ssh
 
