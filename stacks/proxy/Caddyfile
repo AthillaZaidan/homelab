@@ -11,6 +11,16 @@ http://demo.athilla.tech, http://demo.local {
 	reverse_proxy demo-app:80
 }
 
+# Fishora: same-origin path routing (/api/* -> FastAPI, /* -> Next.js).
+http://fishora.athilla.tech {
+	handle /api/* {
+		reverse_proxy fishora-api:8000
+	}
+	handle {
+		reverse_proxy fishora-frontend:3000
+	}
+}
+
 # Fallback untuk subdomain yang belum terdaftar (jangan ekspos layanan internal seperti Dockge).
 :80 {
 	respond "Not found" 404

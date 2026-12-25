@@ -1,0 +1,155 @@
+services:
+  fishora-db:
+    image: pgvector/pgvector:pg16
+    container_name: fishora-db
+    restart: unless-stopped
+    # Intentionally NOT labeled for Watchtower: stateful DB upgrades must be manual.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=20
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fishora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-fishora}
+    volumes:
+      - fishora_pgdata:/var/lib/postgresql/data
+    networks:
+      - fishora_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fishora} -d ${POSTGRES_DB:-fishora}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  # One-shot migrations + taxonomy/demo seed; exits when complete.
+  # Intentionally NOT labeled for Watchtower.
+  fishora-init:
+    image: ghcr.io/athillazaidan/fishora-api:latest
+    container_name: fishora-init
+    restart: "no"
+    command: ["sh", "docker/init.sh"]
+    env_file:
+      - .env
+    environment:
+      FISHORA_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fishora}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@fishora-db:5432/${POSTGRES_DB:-fishora}
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    networks:
+      - fishora_internal
+    depends_on:
+      fishora-db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  # CPU-only CV classifier (0 MB VRAM, ~1s/photo). Model export mounted read-only.
+  fishora-cv:
+    image: ghcr.io/athillazaidan/fishora-cv-cpu:latest
+    container_name: fishora-cv
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    env_file:
+      - .env
+    environment:
+      FISHORA_CV_DEVICE: cpu
+      FISHORA_CV_EXPORT_DIR: /app/ai/results/fishora_vit_b_gated/export
+      FISHORA_CV_MODEL_VERSION: fishora-vit-b-gated
+    volumes:
+      - ./ai/results/fishora_vit_b_gated:/app/ai/results/fishora_vit_b_gated:ro
+    networks:
+      - fishora_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1536M
+
+  # API with ONNX Runtime INT8 E5, lazy load (warmup=0), and idle unload.
+  # Note: run `docker compose run --rm fishora-init` manually when adding new Alembic migrations.
+  fishora-api:
+    image: ghcr.io/athillazaidan/fishora-api:latest
+    container_name: fishora-api
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    env_file:
+      - .env
+    environment:
+      FISHORA_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fishora}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@fishora-db:5432/${POSTGRES_DB:-fishora}
+      FISHORA_CV_SERVICE_URL: http://fishora-cv:8001
+      FISHORA_EMBEDDING_BACKEND: onnx
+      FISHORA_EMBEDDING_ONNX_DIR: /app/ai/results/e5-base-onnx-int8
+      FISHORA_EMBEDDING_WARMUP: "0"
+      FISHORA_EMBEDDING_IDLE_UNLOAD_SECONDS: "180"
+      FISHORA_SESSION_COOKIE_SECURE: "1"
+      FISHORA_CORS_ALLOW_ORIGINS: https://fishora.athilla.tech
+    volumes:
+      - ./ai/results/e5-base-onnx-int8:/app/ai/results/e5-base-onnx-int8:ro
+      - fishora_images:/app/data
+    networks:
+      - proxy_net
+      - fishora_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      fishora-init:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1536M
+
+  fishora-frontend:
+    image: ghcr.io/athillazaidan/fishora-frontend:latest
+    container_name: fishora-frontend
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    environment:
+      FISHORA_INTERNAL_API_BASE_URL: http://fishora-api:8000
+      NODE_OPTIONS: --max-old-space-size=256
+    networks:
+      - proxy_net
+    depends_on:
+      fishora-api:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+networks:
+  proxy_net:
+    external: true
+  fishora_internal:
+    internal: true
+
+volumes:
+  fishora_pgdata:
+  fishora_images:

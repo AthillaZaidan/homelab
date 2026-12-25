@@ -1,0 +1,19 @@
+services:
+  watchtower:
+    # Maintained Watchtower fork supporting Docker Engine v29+ API negotiation.
+    image: nickfedor/watchtower:latest
+    container_name: watchtower
+    restart: unless-stopped
+    # Opt-in only: updates ONLY containers labeled com.centurylinklabs.watchtower.enable=true.
+    command:
+      - --label-enable
+      - --cleanup
+      - --interval
+      - "300"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
